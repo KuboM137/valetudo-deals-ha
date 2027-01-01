@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+state.json
+preview_state.json
+options.json
+*.tmp
+.env
