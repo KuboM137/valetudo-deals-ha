@@ -1,5 +1,5 @@
 name: Valetudo Deal Watcher
-version: "0.2.0"
+version: "0.2.1"
 slug: valetudo_deals
 description: Monitor Bazos.sk for potentially rootable robot vacuum bargains.
 url: https://github.com/KuboM137/valetudo-deals-ha

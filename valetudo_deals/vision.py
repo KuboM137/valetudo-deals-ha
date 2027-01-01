@@ -9,6 +9,7 @@ import time
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urljoin, urlsplit
+from urllib.error import HTTPError, URLError
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 
 import watcher
@@ -19,8 +20,20 @@ MODEL_URL = "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6ef1ebc
 MODEL_SHA = "583fd1110a514667812fee7d684952aaf82a99b959760c8d7dca7e0ab9839299"
 REFERENCE_HOSTS = {"valetudo.cloud", "robotinfo.dev", "dontvacuum.me", "www.dontvacuum.me"}
 BAZOS_HOSTS = {"elektro.bazos.sk", "www.bazos.sk", "bazos.sk"}
-MODEL_HOSTS = {"huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-eu-1.hf.co", "cas-bridge.xethub.hf.co", "cdn-lfs-us-1.hf.co"}
-UA = "ValetudoDealWatcher/0.2 (personal listing monitor)"
+MODEL_HOSTS = {"huggingface.co", "cdn-lfs.huggingface.co", "cdn-lfs.hf.co", "cdn-lfs-eu-1.hf.co", "cas-bridge.xethub.hf.co", "cdn-lfs-us-1.hf.co", "cas-bridge.xethub-eu.hf.co", "cas-server.xethub.hf.co", "cas-server.xethub-eu.hf.co", "transfer.xethub.hf.co", "transfer.xethub-eu.hf.co", "us.aws.cdn.hf.co", "us.gcp.cdn.hf.co"}
+UA = "ValetudoDealWatcher/0.2.1 (personal listing monitor)"
+
+class DownloadError(ValueError):
+    """Safe diagnostic text; never contains a signed URL."""
+
+def error_detail(exc):
+    if isinstance(exc, DownloadError):
+        return str(exc)
+    if isinstance(exc, HTTPError):
+        return f"HTTP {exc.code}"
+    if isinstance(exc, URLError):
+        return f"Network error ({type(exc.reason).__name__})"
+    return type(exc).__name__
 
 def allowed(url, hosts):
     try:
@@ -34,18 +47,18 @@ class RestrictedRedirect(HTTPRedirectHandler):
         self.hosts = hosts
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         if not allowed(newurl, self.hosts):
-            raise ValueError("Unexpected redirect blocked")
+            raise DownloadError(f"Unexpected redirect host blocked: {urlsplit(newurl).hostname!r}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 def download(url, hosts, limit, timeout=12):
     if not allowed(url, hosts):
-        raise ValueError("Unexpected URL blocked")
+        raise DownloadError(f"Unexpected URL host blocked: {urlsplit(url).hostname!r}")
     req = Request(url, headers={"User-Agent": UA})
     opener = build_opener(RestrictedRedirect(hosts))
     with opener.open(req, timeout=timeout) as response:
         data = response.read(limit+1)
     if len(data) > limit:
-        raise ValueError("Download too large")
+        raise DownloadError(f"Download exceeded {limit} bytes")
     return data
 
 class ImageLinks(HTMLParser):
@@ -128,6 +141,7 @@ class Vision:
         self.session = None
         self.budget = 0
         self.retry_after = 0
+        self.model_retry_after = 0
         self.index_checked = False
         self.active_refs = []
         self.failed_refs = {}
@@ -159,7 +173,7 @@ class Vision:
             LOG.info("Downloading pinned quantized CLIP image encoder (~89 MB).")
             b = download(MODEL_URL, MODEL_HOSTS, 100_000_000, 120)
             if hashlib.sha256(b).hexdigest() != MODEL_SHA:
-                raise ValueError("CLIP model checksum mismatch")
+                raise DownloadError("CLIP model checksum mismatch")
             tmp = model.with_suffix(".tmp")
             tmp.write_bytes(b)
             tmp.replace(model)
@@ -230,7 +244,7 @@ class Vision:
                 self._write(self.ref_file,self.refs)
                 time.sleep(.4)
             except Exception as exc:
-                LOG.warning("Reference %s unavailable: %s",src["model"],type(exc).__name__)
+                LOG.warning("Reference %s unavailable: %s",src["model"],error_detail(exc))
                 # Cool down failed URLs and stop this scan's downloads.
                 self.failed_refs[key] = time.time()+3600
                 downloads = 8
@@ -283,7 +297,14 @@ class Vision:
             elif len(ocr_names)>1:
                 result={"model":None,"method":"Conflicting OCR labels","candidates":[]}
             else:
-                self.load_model()
+                if time.time() < self.model_retry_after:
+                    return None
+                try:
+                    self.load_model()
+                except Exception as exc:
+                    self.model_retry_after = time.time() + 1800
+                    LOG.warning("CLIP encoder unavailable (%s); OCR and text scans remain active.", error_detail(exc))
+                    return None
                 rows=self.index()
                 if not rows:
                     return None
@@ -296,14 +317,14 @@ class Vision:
             return result
         except Exception as exc:
             self.retry_after=time.time()+1800
-            LOG.warning("Image analysis unavailable (%s); continuing text scans.",type(exc).__name__)
+            LOG.warning("Image analysis unavailable (%s); continuing text scans.",error_detail(exc))
             return None
 
     def review(self,item,base):
         title=watcher.normalize(item["title"])
         description=watcher.normalize(item["description"])
-        if watcher.PARTS.search(title) or re.match(r"^na diely (?:z|pre)\b",title):
-            return base
+        if watcher.is_accessory(item):
+            return None
         name=watcher.find_model(title,self.cfg)
         if name is None and not watcher.EXPLICIT.search(title):
             name=watcher.find_model(description,self.cfg)

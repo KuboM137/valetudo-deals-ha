@@ -31,7 +31,7 @@ class Listings(HTMLParser):
         a = dict(attrs)
         cls = set(a.get('class', '').split())
         if self.current is None and 'inzeraty' in cls:
-            self.current = {'title': [], 'description': [], 'price': [], 'location': [], 'url': ''}
+            self.current = {'title': [], 'heading': [], 'description': [], 'price': [], 'location': [], 'url': ''}
             self.root_depth = len(self.stack)
         if self.current is not None and tag == 'a' and ID_RE.search(a.get('href', '')):
             href = urljoin(BASE, a['href'])
@@ -53,6 +53,7 @@ class Listings(HTMLParser):
                 break
         if self.current is not None and len(self.stack) <= self.root_depth:
             item = {k: ' '.join(' '.join(v).split()) if isinstance(v, list) else v for k,v in self.current.items()}
+            item['title'] = item.pop('heading') or item['title']
             if item['url'] and item['title']:
                 item['id'] = ID_RE.search(item['url']).group(1)
                 self.items.append(item)
@@ -62,6 +63,8 @@ class Listings(HTMLParser):
             return
         classes = set().union(*(c for _,c in self.stack))
         tags = {t for t,_ in self.stack}
+        if 'h2' in tags:
+            self.current['heading'].append(data)
         for field, selectors in [('title', {'inzeratynadpis'}), ('description', {'popis','inzeratypopis'}), ('price', {'inzeratycena'}), ('location', {'inzeratylok'})]:
             if classes & selectors or (field == 'title' and 'h2' in tags):
                 self.current[field].append(data)
@@ -83,7 +86,26 @@ def price_value(s):
         return float(m[1].replace(' ','').replace('\u00a0','').replace('\u202f','') + ('.'+m[2] if m[2] else ''))
     return None
 
-PARTS = re.compile(r'^(?:predam |predavam |ponukam )?(?:nahradne diely|prislusenstvo|kefy?|filtre?|mopy|mopovacie |vrecka|sacky|bateria|nabijacka|nabijacia stanica|dokovacia stanica|lidar|motorcek|motor|rozpredam|kupim|hladam|zhaniam)\b')
+# Match accessory-only titles without rejecting faulty complete robots or
+# complete robots sold with spare parts. Slovak, Czech and common English terms.
+PART_WORD = r"(?:prislusenstv\w*|prislusenstvi|nahradn\w* diel\w*|nahradn\w* dil\w*|filt(?:er|r)\w*|kef\w*|kartac\w*|vreck\w*|sack\w*|bater\w*|akumulator\w*|nabijack\w*|nabijeck\w*|nabijaci\w* stanic\w*|dokovaci\w* stanic\w*|lidar|motorcek\w*|motor\w*|koliesk\w*|kolečk\w*|koleck\w*|handrick\w*|hadrik\w*|mopovaci\w* (?:textili\w*|podlozk\w*|nadstavc\w*)|mopy|mop pads?|brush\w*|accessor\w*|spare parts?|replacement parts?|dust bags?|charging dock|floor cleaner solution)"
+PARTS = re.compile(r"^(?:(?:predam|predavam|prodam|ponukam|originaln\w*|nov\w*|pouzivan\w*|sada|set|balenie|balik) )*(?:"+PART_WORD+r"|rozpredam|kupim|koupim|hladam|zhaniam)\b")
+PART_ANY = re.compile(r"\b"+PART_WORD+r"\b")
+BUNDLE = re.compile(r"(?:(?<![a-z0-9])\+|\b(?:s|so|vratane|vcetne|aj|a|with|including|plus)\b)\s*(?:(?:nov\w*|originaln\w*|nahradn\w*|extra|dals\w*|sada|set)\s+)*$")
+def is_accessory(item):
+    # A fallback for listing cards whose title contains the date and description.
+    raw = re.split(r"\s+-?\s*\[\d{1,2}\.\s*\d{1,2}\.\s*\d{4}\]", item['title'], maxsplit=1)[0]
+    title = normalize(raw)
+    if PARTS.search(title) or re.match(r'^na diely (?:z|pre)\b', title):
+        return True
+    for m in PART_ANY.finditer(title):
+        before = title[:m.start()]
+        # A robot offered together with a spare filter/dock is not a parts-only ad.
+        if BUNDLE.search(before) or re.search(r"\b(?:bez|chyba|chybaj\w*|without|nefunkcn\w*|pokazen\w*|na)\s*$",before):
+            continue
+        return True
+    return False
+
 BAD_SUFFIX = re.compile(r'^\s*(?:maxv|max|pure|pro|plus|ultra|master|gen ?[234]|generation ?[234]|2nd|3rd|4th|complete|ae|s|se|roller|heat|prime|s8|\d)\b')
 ROBOT = re.compile(r'\b(?:roboticky|roboticky vysavac|robot vysavac|robot vacuum|robot vacuum mop|roboticky mop|roboticky vysavac|roborock|dreame|mova|viomi|netbot|conga)\b')
 EXPLICIT = re.compile(r'\b(?:[a-z]{1,4}\s?\d{1,4}[a-z0-9]*|\d{3,5})\b')
@@ -107,7 +129,7 @@ def find_model(text, cfg):
 def classify(item, cfg):
     title = normalize(item['title'])
     desc = normalize(item['description'])
-    if PARTS.search(title) or re.match(r'^na diely (?:z|pre)\b', title):
+    if is_accessory(item):
         return None
     price = price_value(item['price'])
     model = find_model(title, cfg)
@@ -171,6 +193,9 @@ def output(st, cfg):
     return {'count':len(st['pending']), 'message':'\n\n'.join(message(i) for i in st['pending'])}
 
 def scan(st,cfg):
+    # Purge accessory-only offers queued by older versions before any notification.
+    st['pending'] = [i for i in st['pending'] if not is_accessory(i)]
+    st['queue'] = {k:i for k,i in st['queue'].items() if not is_accessory(i)}
     if st['pending']:
         return output(st,cfg)
     if time.time() < st.get('next_scan',0):

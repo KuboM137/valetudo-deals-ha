@@ -1,3 +1,11 @@
+# 0.2.1
+
+- Reject accessory-only listings in both text and photo matching, including filters, replacement parts and accessory bundles; retain complete robots sold with extras or for repair.
+- Prefer the actual listing heading over surrounding description text.
+- Remove old accessory offers from the persistent notification queue.
+- Allow documented Hugging Face model storage hosts while keeping HTTPS, checksum and size validation.
+- Report safe download diagnostics and keep OCR active if the CLIP encoder is unavailable.
+
 # 0.2.0
 
 - Experimental optional local image matching against 50 Valetudo model photo strips.
