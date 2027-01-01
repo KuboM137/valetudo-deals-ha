@@ -100,6 +100,8 @@ def is_accessory(item):
         return True
     for m in PART_ANY.finditer(title):
         before = title[:m.start()]
+        if m.group() == "lidar" and GENERIC_ROBOT.search(title):
+            continue
         # A robot offered together with a spare filter/dock is not a parts-only ad.
         if BUNDLE.search(before) or re.search(r"\b(?:bez|chyba|chybaj\w*|without|nefunkcn\w*|pokazen\w*|na)\s*$",before):
             continue
@@ -108,8 +110,84 @@ def is_accessory(item):
 
 # These unsupported brands are always blocked, including common spellings,
 # inflections and model numbers joined to the brand (e.g. Roomba980).
-BUILTIN_BLOCKED_WORDS = ("iRobot", "Roomba", "Ecovacs", "Deebot")
-UNSUPPORTED_BRAND = re.compile(r"(?:i\s*robot|roomb(?:a|y|u|ou|e)|ecovacs|deebot)")
+# Brand families come from the supported catalog, not the entire market.
+SUPPORTED_BRANDS = {
+    "xiaomi":"Xiaomi", "mijia":"Xiaomi", "mi robot":"Xiaomi",
+    "dreame":"Dreame", "dreamebot":"Dreame", "mova":"MOVA",
+    "roborock":"Roborock", "viomi":"Viomi", "eureka":"Eureka",
+    "cecotec":"Cecotec", "conga":"Cecotec", "proscenic":"Proscenic",
+    "commodore":"Commodore", "ikohs":"IKOHS", "netbot":"IKOHS",
+}
+BUILTIN_BLOCKED_WORDS = (
+    "iRobot", "Roomba", "Ecovacs", "Deebot", "Rowenta", "Sencor", "ETA",
+    "Samsung", "LG", "Philips", "Bosch", "Siemens", "Electrolux", "AEG",
+    "Dyson", "Miele", "Kärcher", "Concept", "Tesla", "Niceboy", "Eufy",
+    "Anker", "Shark", "Neato", "ILIFE", "Lefant", "Lydsto",
+    "Roidmi", "Dibea", "Mamibot", "Ariete", "Hoover", "Vileda",
+    "Silvercrest", "SILVER CREST", "Tefal", "Medion", "Liectroux",
+    "Yeedi", "Narwal", "SwitchBot", "TP-Link", "Tapo", "TCL",
+    "HONOR", "Hobot", "Amibot", "Trifo", "Abir", "Bagotte",
+)
+# Use token boundaries for short brand names and names also used as ordinary words.
+_BRAND_DENY = set(normalize(w) for w in BUILTIN_BLOCKED_WORDS) - {"irobot","roomba","ecovacs","deebot"}
+UNSUPPORTED_BRAND = re.compile(
+    r"(?:i\s*robot|roomb(?:a|y|u|ou|e)|ecovacs|deebot)|(?<![a-z0-9])(?:"
+    + "|".join(re.escape(w) for w in sorted(_BRAND_DENY,key=len,reverse=True))
+    + r")(?![a-z])"
+)
+# Common generic Slovak/Czech/English descriptions. Unknown product/brand tokens
+# in otherwise unbranded headings are rejected conservatively.
+GENERIC_ROBOT = re.compile(r"\b(?:robotick\w* vysavac\w*|robot vysavac\w*|robot(?:ic)? vacuum(?: cleaner)?|robotick\w* mop\w*)\b")
+GENERIC_TOKEN = re.compile(
+    r"(?:(?:robotick|roboti|vysavac|vysav|mop|nov|zanovn|pouziv|predaj|predam|predavam|prodam|"
+    r"funkc|nefunkc|nefunc|pokaz|poskod|chybn|zachoval|kompaktn|sikovn|"
+    r"zabalen|balen|krabic|original|komplet|automat|inteligent|smart|"
+    r"laser|lidar|navigac|sac|vysok|vykon|vykonn|cist|uprat|"
+    r"diel|dil|oprav|servis|stav|cena|dohod|daruj|lacn|"
+    r"nabij|nabijac|dokov|dock|podlah|kober|domac|domov|"
+    r"cier|biel|siv|sed|cerv|modr|zlat|strieb|vod|bezdr|"
+    r"wifi|bluetooth|aplikac|ovlad|prislus|prislusen|stanic|"
+    r"bateri|akumul|vhodn|nahradn|vstav|pln|"
+    r"vysavaci|robot|vacuum|cleaner|new|used|broken|working|"
+    r"sealed|unused|with|without|parts|repair)\w*|"
+    r"(?:(?:[123]v[123])|[0-9]+|v|na|s|so|a|aj|bez|pre|pro|do|od|z|ze|"
+    r"za|po|je|iba|len|velmi|ako|sa|ku|k|o|pri|super|top|ok|eur|"
+    r"ne|nie|pred|vratane|ci|cz|sk|in|one))"
+)
+
+def brand_names(text):
+    n = normalize(text)
+    return {family for name, family in SUPPORTED_BRANDS.items()
+            if re.search(r"(?<![a-z0-9])"+re.escape(name)+r"(?![a-z])",n)}
+
+def generic_heading(text):
+    return all(GENERIC_TOKEN.fullmatch(w) for w in normalize(text).split())
+
+def unknown_declared_brand(text):
+    # Explicit brand/manufacturer labels identify unknown brands even when
+    # the title itself contains only generic words.
+    for match in re.finditer(r"\b(?:znacka|vyrobca|vyrobce|brand|manufacturer)\s+(?:je\s+)?([a-z0-9]+(?:\s+[a-z0-9]+)?)",normalize(text)):
+        declared = match.group(1)
+        if not brand_names(declared) and not re.match(r"^(?:neznam\w*|neviem|nevim|unknown|neuveden\w*|nie|je)\b",declared):
+            return True
+    return False
+
+def eligible(item, cfg):
+    """Allow known catalog families/models or truly generic robot headings."""
+    if ignored(item, cfg):
+        return False
+    title = str(item.get("title",""))
+    desc = str(item.get("description",""))
+    if unknown_declared_brand(title+" "+desc):
+        return False
+    if brand_names(title) or find_model(title, cfg):
+        return True
+    # A generic title may get its brand from the description, but a strange
+    # explicit title such as 'roboticky vysavac Acme' is not brand-neutral.
+    if not generic_heading(title):
+        return False
+    return bool(GENERIC_ROBOT.search(normalize(title+" "+desc)) or
+                brand_names(desc) or find_model(desc, cfg))
 
 def normalized_blocked_words(words):
     """Deduplicate normalized nonempty user phrases; reject invalid settings."""
@@ -131,7 +209,7 @@ def blocked(item, cfg=None):
     text = normalize(str(item.get("title", ""))+" "+str(item.get("description", "")))
     # The slug can still contain the advertised brand if a listing card is vague.
     slug = normalize(urlsplit(str(item.get("url", ""))).path)
-    if UNSUPPORTED_BRAND.search(text) or UNSUPPORTED_BRAND.search(slug):
+    if UNSUPPORTED_BRAND.search(text) or UNSUPPORTED_BRAND.search(slug) or re.search(r"\b360\s+(?:s\d+|robot)\b",text):
         return True
     # Deliberately match fragments as well as whole words; no user regex.
     return any(term in text for w in (cfg or {}).get("blocked_words", []) if (term:=normalize(w)))
@@ -142,6 +220,9 @@ def ignored(item, cfg=None):
 BAD_SUFFIX = re.compile(r'^\s*(?:maxv|max|pure|pro|plus|ultra|master|gen ?[234]|generation ?[234]|2nd|3rd|4th|complete|ae|s|se|roller|heat|prime|s8|\d)\b')
 ROBOT = re.compile(r'\b(?:roboticky|roboticky vysavac|robot vysavac|robot vacuum|robot vacuum mop|roboticky mop|roboticky vysavac|roborock|dreame|mova|viomi|netbot|conga)\b')
 EXPLICIT = re.compile(r'\b(?:[a-z]{1,4}\s?\d{1,4}[a-z0-9]*|\d{3,5})\b')
+
+def explicit_model(text):
+    return bool(EXPLICIT.search(text)) and not generic_heading(text)
 def find_model(text, cfg):
     n = normalize(text)
     matches = []
@@ -162,11 +243,11 @@ def find_model(text, cfg):
 def classify(item, cfg):
     title = normalize(item['title'])
     desc = normalize(item['description'])
-    if ignored(item, cfg):
+    if not eligible(item, cfg):
         return None
     price = price_value(item['price'])
     model = find_model(title, cfg)
-    if model is None and not EXPLICIT.search(title):
+    if model is None and not explicit_model(title):
         model = find_model(desc, cfg)
     if model:
         if not model.get('enabled', True):
@@ -180,7 +261,7 @@ def classify(item, cfg):
         reason = model['note']
         if model['exceptional_only']:
             label = 'Exceptional repeat: '+label
-    elif (price is not None and price <= cfg['unknown_model_limit'] and ROBOT.search(title) and not EXPLICIT.search(title)):
+    elif (price is not None and price <= cfg['unknown_model_limit'] and (GENERIC_ROBOT.search(title+" "+desc) or brand_names(title+" "+desc)) and not explicit_model(title)):
         limit = cfg['unknown_model_limit']
         label = 'Unidentified robot – check model'
         reason = 'Compatibility unverified. Manual inspection required.'
@@ -229,7 +310,7 @@ def output(st, cfg):
 
 def refresh_queued(deal, cfg):
     """Revalidate pending deals against current prices and switches."""
-    if ignored(deal, cfg):
+    if not eligible(deal, cfg):
         return None
     label = deal["model"]
     prefixes = ("Exceptional repeat candidate: ", "Exceptional repeat: ", "Possible match: ")
@@ -237,7 +318,7 @@ def refresh_queued(deal, cfg):
     model = next((m for m in cfg["models"] if m["name"] == canonical), None)
     if model is None:
         # An unknown result might have been named by a later model definition.
-        return classify(deal, cfg) if label.startswith("Unidentified") else None
+        return classify(deal, cfg) if label.startswith("Unidentified") and cfg.get("alert_unidentified", False) else None
     if not model.get("enabled", True):
         return None
     p = price_value(deal["price"])
@@ -267,6 +348,7 @@ def scan(st,cfg):
     cursor = max(recent,min(history,st.get('history',recent)))
     pages = list(range(recent))+[cursor]
     success = 0
+    candidates = {}
     for page in pages:
         try:
             items = get_page(page)
@@ -277,16 +359,31 @@ def scan(st,cfg):
             break
         for item in items:
             key = item['id']
-            deal = classify(item,cfg)
-            if VISION is not None:
-                deal = VISION.review(item,deal)
-            if deal and better(deal,st['notified'].get(key)):
-                st['queue'][key] = deal
-            else:
+            if not eligible(item,cfg):
                 st['queue'].pop(key,None)
+                continue
+            candidates[key] = (item,classify(item,cfg))
         if page == cursor:
             st['history'] = recent if cursor >= history else cursor+1
         time.sleep(0.7)
+    if VISION is not None and candidates:
+        # Prepare the reference index even when all photos have readable labels.
+        VISION.prepare_index()
+    # Spend the bounded photo budget on vague names before obvious text matches.
+    ordered = sorted(candidates.values(),key=lambda pair: pair[1] is not None and not pair[1]["model"].startswith("Unidentified"))
+    manual_review = []
+    for item, deal in ordered:
+        key = item["id"]
+        if VISION is not None:
+            deal = VISION.review(item,deal)
+        if deal and deal["model"].startswith("Unidentified") and not cfg.get("alert_unidentified",False):
+            # Keep cheap, inconclusive candidates visible in HA without Signal noise.
+            manual_review.append(deal)
+            deal = None
+        if deal and better(deal,st['notified'].get(key)):
+            st['queue'][key] = deal
+        else:
+            st['queue'].pop(key,None)
     if success and success < len(pages):
         st['history'] = recent
     if success < len(pages):
@@ -296,6 +393,7 @@ def scan(st,cfg):
         st['failures'] = 0
         st['next_scan'] = 0
     result = output(st,cfg)
+    result["review"] = manual_review[:30]
     if success < len(pages):
         print('Bazos scan incomplete; retry backoff active.',file=sys.stderr)
     return result

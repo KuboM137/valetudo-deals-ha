@@ -13,7 +13,7 @@ import watcher
 
 LOG = logging.getLogger(__name__)
 HERE = Path(__file__).parent
-VERSION = "0.3.1"
+VERSION = "0.4.0"
 INGRESS_PEER = "172.30.32.2"
 
 
@@ -162,9 +162,11 @@ class Dashboard:
                        "custom":m["name"] in self.overrides} for m in cfg["models"]]
             return {"version":VERSION, "csrf":self.token, "revision":self.revision,
                     "models":models, "history":copy.deepcopy(self.history),
-                    "blocked_words":list(self.blocked_words), "builtin_blocked_words":list(watcher.BUILTIN_BLOCKED_WORDS),
+                    "blocked_words":list(self.blocked_words), "builtin_blocked_words":list(dict.fromkeys(watcher.BUILTIN_BLOCKED_WORDS)),
+                    "supported_brands": sorted(set(watcher.SUPPORTED_BRANDS.values())),
                     "status":dict(self.status, pending=self.wake.is_set()), "dry_run":self.dry_run,
-                    "interval":self.interval, "image_recognition":self.base["image_recognition"]}
+                    "interval":self.interval, "image_recognition":self.base["image_recognition"],
+                    "alert_unidentified":self.base.get("alert_unidentified",False)}
 
 
 class Conflict(Exception):

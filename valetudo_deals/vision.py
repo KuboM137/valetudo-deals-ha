@@ -105,10 +105,12 @@ def choose(ranked, threshold, margin):
 
 def photo_deal(item, cfg, result, base):
     """A visual candidate never overrides the advertised model or proves rootability."""
-    if watcher.ignored(item, cfg):
+    if not watcher.eligible(item, cfg):
         return None
     if not result:
         return base
+    if result.get("rejected"):
+        return None
     by_name = {m["name"]:m for m in cfg["models"]}
     photo = result.get("model")
     method = result.get("method")
@@ -120,6 +122,10 @@ def photo_deal(item, cfg, result, base):
     hint += " Check label and hardware revision before buying."
     if base and not base["model"].startswith("Unidentified"):
         return dict(base, note=(base["note"]+" "+hint).strip())
+    # A vague Roborock listing must not be relabelled Dreame by resemblance.
+    brands = watcher.brand_names(item.get("title","")) or watcher.brand_names(item.get("description",""))
+    if photo in by_name and brands and photo.split()[0] not in brands:
+        return None
     if photo not in by_name:
         return dict(base,note=(base["note"]+" "+hint).strip()) if base else None
     m = by_name[photo]
@@ -138,9 +144,11 @@ class Vision:
         self.dir = Path(directory)
         self.dir.mkdir(parents=True,exist_ok=True)
         self.cfg = cfg
-        self.cache_file = self.dir/"listing_results.json"
+        self.cache_file = self.dir/"listing_results_v2.json"
         self.ref_file = self.dir/"reference_vectors.json"
         self.cache = self._read(self.cache_file,{})
+        if not isinstance(self.cache,dict):
+            self.cache = {}
         self.refs = self._read(self.ref_file,{})
         self.session = None
         self.budget = 0
@@ -164,7 +172,18 @@ class Vision:
         t.write_text(json.dumps(value,ensure_ascii=False))
         t.replace(path)
 
+    def prune_cache(self):
+        now = time.time()
+        retained = {k:v for k,v in self.cache.items()
+                    if isinstance(v,dict) and isinstance(v.get("at"),(int,float))
+                    and now-v["at"] < 86400*(7 if v.get("result") else 1)}
+        retained = dict(sorted(retained.items(),key=lambda kv:kv[1]["at"],reverse=True)[:2000])
+        if retained != self.cache:
+            self.cache = retained
+            self._write(self.cache_file,self.cache)
+
     def start_scan(self):
+        self.prune_cache()
         self.budget = self.cfg["vision_listings_per_scan"]
         self.index_checked = False
 
@@ -185,6 +204,18 @@ class Vision:
         options.intra_op_num_threads = self.cfg["vision_cpu_threads"]
         options.inter_op_num_threads = 1
         self.session = ort.InferenceSession(str(model), sess_options=options, providers=["CPUExecutionProvider"])
+
+    def prepare_index(self):
+        """Progress model references even if listings have readable OCR labels."""
+        if time.time() < self.model_retry_after or time.time() < self.retry_after:
+            return []
+        try:
+            self.load_model()
+            return self.index()
+        except Exception as exc:
+            self.model_retry_after = time.time() + 1800
+            LOG.warning("CLIP encoder unavailable (%s); OCR and text scans remain active.", error_detail(exc))
+            return []
 
     @staticmethod
     def image(data):
@@ -266,7 +297,10 @@ class Vision:
         b=io.BytesIO()
         img.save(b,format="PNG")
         proc=subprocess.run(["tesseract","stdin","stdout","-l","eng","--psm","11"],input=b.getvalue(),capture_output=True,timeout=10,check=True)
-        model=watcher.find_model(proc.stdout.decode(errors="replace"),self.cfg)
+        text = proc.stdout.decode(errors="replace")
+        if watcher.UNSUPPORTED_BRAND.search(watcher.normalize(text)) or watcher.unknown_declared_brand(text):
+            return "__unsupported_brand__"
+        model=watcher.find_model(text,self.cfg)
         # Never retain raw OCR output; serial labels can contain private identifiers.
         return model["name"] if model else None
 
@@ -285,6 +319,7 @@ class Vision:
             urls=listing_images(html,item["url"],key)[:self.cfg["vision_photos_per_listing"]]
             if not urls:
                 self.cache[key]={"at":time.time(),"result":None}
+                self.prune_cache()
                 self._write(self.cache_file,self.cache)
                 return None
             photos=[self.image(download(u,BAZOS_HOSTS,8_000_000)) for u in urls]
@@ -296,27 +331,21 @@ class Vision:
                         if name: ocr_names.add(name)
                     except (OSError,subprocess.SubprocessError):
                         LOG.warning("OCR unavailable for one image.")
-            if len(ocr_names)==1:
+            if "__unsupported_brand__" in ocr_names:
+                result={"model":None,"method":"Unsupported brand detected by OCR","candidates":[],"rejected":True}
+            elif len(ocr_names)==1:
                 result={"model":next(iter(ocr_names)),"method":"OCR model-name/code match","candidates":[]}
             elif len(ocr_names)>1:
                 result={"model":None,"method":"Conflicting OCR labels","candidates":[]}
             else:
-                if time.time() < self.model_retry_after:
-                    return None
-                try:
-                    self.load_model()
-                except Exception as exc:
-                    self.model_retry_after = time.time() + 1800
-                    LOG.warning("CLIP encoder unavailable (%s); OCR and text scans remain active.", error_detail(exc))
-                    return None
-                rows=self.index()
+                rows=self.prepare_index()
                 if not rows:
                     return None
                 ranked=rank_vectors([self.embed(im) for im in photos], rows)
                 result={"model":choose(ranked,self.cfg["vision_similarity_percent"]/100,self.cfg["vision_margin_percent"]/100),"method":"visual resemblance only","candidates":ranked[:3]}
             self.cache[key]={"at":time.time(),"result":result}
-            # Bound cache size and avoid retaining photos or raw OCR.
-            self.cache={k:v for k,v in self.cache.items() if time.time()-v["at"]<86400*14}
+            # Never persist raw seller photos or OCR text.
+            self.prune_cache()
             self._write(self.cache_file,self.cache)
             return result
         except Exception as exc:
@@ -327,10 +356,10 @@ class Vision:
     def review(self,item,base):
         title=watcher.normalize(item["title"])
         description=watcher.normalize(item["description"])
-        if watcher.ignored(item, self.cfg):
+        if not watcher.eligible(item, self.cfg):
             return None
         name=watcher.find_model(title,self.cfg)
-        if name is None and not watcher.EXPLICIT.search(title):
+        if name is None and not watcher.explicit_model(title):
             name=watcher.find_model(description,self.cfg)
         if name:
             if not base or not self.cfg["verify_named_models"]:
@@ -341,11 +370,11 @@ class Vision:
             price=watcher.price_value(item["price"])
             if price is not None and price>self.cfg["vision_price_limit"]:
                 return base
-            if price is None and not watcher.ROBOT.search(title+" "+description):
+            if price is None and not self.cfg["include_negotiable_known"]:
                 return base
             # Explicit unsupported product names are not automatically relabelled.
-            if watcher.EXPLICIT.search(title):
+            if watcher.explicit_model(title):
                 return base
-            if not self.cfg["vision_scan_generic"] and not watcher.ROBOT.search(title+" "+description):
+            if not self.cfg["vision_scan_generic"] and not watcher.brand_names(title+" "+description):
                 return base
         return photo_deal(item,self.cfg,self.analyze(item),base)

@@ -1,5 +1,5 @@
 name: Valetudo Deal Watcher
-version: "0.3.1"
+version: "0.4.0"
 slug: valetudo_deals
 description: Monitor Bazos.sk for potentially rootable robot vacuum bargains.
 url: https://github.com/KuboM137/valetudo-deals-ha
@@ -24,13 +24,14 @@ options:
   unknown_model_limit: 35
   include_negotiable_known: true
   max_messages_per_scan: 8
-  image_recognition: false
+  image_recognition: true
+  alert_unidentified: false
   recognize_unknown_models: true
   ocr_model_labels: true
   verify_named_models: true
   vision_scan_generic: true
   vision_price_limit: 300
-  vision_listings_per_scan: 6
+  vision_listings_per_scan: 12
   vision_photos_per_listing: 3
   vision_similarity_percent: 78
   vision_margin_percent: 3
@@ -47,6 +48,7 @@ schema:
   include_negotiable_known: bool
   max_messages_per_scan: int(1,10)
   image_recognition: bool
+  alert_unidentified: bool
   recognize_unknown_models: bool
   ocr_model_labels: bool
   verify_named_models: bool

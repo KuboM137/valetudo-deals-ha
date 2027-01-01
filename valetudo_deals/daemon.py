@@ -49,7 +49,8 @@ def load_options(options):
     if not isinstance(action, str) or not SERVICE.fullmatch(action):
         raise ValueError("notify_action must be a legacy notify.* service (e.g. notify.signal_valetudo)")
     for key, default in {
-        "image_recognition":False, "recognize_unknown_models":True, "ocr_model_labels":True,
+        "image_recognition":True, "recognize_unknown_models":True, "ocr_model_labels":True,
+        "alert_unidentified":False,
         "verify_named_models":True, "vision_scan_generic":True,
     }.items():
         value = options.get(key, default)
@@ -57,7 +58,7 @@ def load_options(options):
             raise ValueError(f"{key} must be a boolean")
         cfg[key] = value
     for key, default, lo, hi in [
-        ("vision_price_limit",300,0,10000),("vision_listings_per_scan",6,1,20),
+        ("vision_price_limit",300,0,10000),("vision_listings_per_scan",12,1,20),
         ("vision_photos_per_listing",3,1,8),("vision_similarity_percent",78,50,100),
         ("vision_margin_percent",3,1,20),("vision_cpu_threads",2,1,8),
     ]:
@@ -103,6 +104,8 @@ def cycle(cfg, action, dry_run, dashboard=None):
     if dashboard:
         # A filter edited during an active scan also applies before notification.
         latest = dashboard.effective()
+        review = [d for d in batch.get("review", []) if watcher.eligible(d, latest)]
+        dashboard.record(review, "review")
         watcher.filter_queued(st, latest)
         batch = watcher.output(st, latest)
     if not batch["count"]:

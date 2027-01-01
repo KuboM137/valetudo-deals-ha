@@ -66,7 +66,7 @@ function renderDeals(){
     const card=node('article',undefined,'deal'),head=node('div',undefined,'deal-head');
     head.append(node('h3',d.model||'Unknown model'),node('span',d.price||'Price unknown','deal-price'));card.append(head);
     card.append(node('p',d.title||'','deal-title'));
-    const meta=node('div',undefined,'deal-meta');meta.append(node('span',d.delivery==='live'?'Submitted to HA':d.delivery==='preview'?'Dry run':'Delivery pending','pill'),node('span',d.location||'Slovakia'),node('span',fmtTime(d.at)));card.append(meta);
+    const meta=node('div',undefined,'deal-meta');meta.append(node('span',d.delivery==='live'?'Submitted to HA':d.delivery==='preview'?'Dry run':d.delivery==='review'?'Needs review':'Delivery pending','pill'),node('span',d.location||'Slovakia'),node('span',fmtTime(d.at)));card.append(meta);
     if(d.limit!==null)card.append(node('small','Alert ceiling: €'+d.limit));
     if(d.note)card.append(node('p',d.note,'deal-note'));
     try{const u=new URL(d.url);if(u.protocol==='https:'&&u.hostname==='elektro.bazos.sk'){const a=node('a','Open listing ↗');a.href=u.href;a.target='_blank';a.rel='noopener noreferrer';card.append(a);}}catch{}
@@ -107,6 +107,7 @@ function wordCount(){$('word-count').textContent=currentWords().length+' / 100 p
 function renderWords(){
   if(!data)return;
   $('builtin-words').replaceChildren(...data.builtin_blocked_words.map(w=>node('span',w,'pill')));
+  $('supported-brands').replaceChildren(...data.supported_brands.map(w=>node('span',w,'pill')));
   $('blocked-words').disabled=false;
   $('blocked-words').value=data.blocked_words.join('\n');
   wordCount();priceButtons();

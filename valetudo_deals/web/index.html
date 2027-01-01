@@ -25,7 +25,7 @@
       <button id="filters-tab" type="button" aria-selected="false">Word filter</button>
     </nav>
     <section id="deals-panel">
-      <div class="section-head"><div><h2>Recent deals</h2><p>Matches recorded since this dashboard was installed. Always verify compatibility.</p></div><select id="deal-filter" aria-label="Filter results"><option value="all">All results</option><option value="live">Submitted to HA</option><option value="preview">Dry run</option></select></div>
+      <div class="section-head"><div><h2>Recent deals</h2><p>Matches recorded since this dashboard was installed. Always verify compatibility.</p></div><select id="deal-filter" aria-label="Filter results"><option value="all">All results</option><option value="live">Submitted to HA</option><option value="preview">Dry run</option><option value="review">Needs review (no Signal)</option></select></div>
       <div id="deals" class="deals"></div>
     </section>
     <section id="prices-panel" hidden>
@@ -43,8 +43,10 @@
     <section id="filters-panel" hidden>
       <div class="section-head"><div><h2>Word filter</h2><p>Skip listings containing unwanted brands, words or phrases.</p></div></div>
       <div class="filter-card">
-        <h3>Always blocked</h3>
-        <div id="builtin-words" class="word-list"></div>
+        <h3>Allowed brands</h3>
+        <div id="supported-brands" class="word-list"></div>
+        <p>Unbranded listings must describe a robot vacuum. Obvious unsupported brands and unfamiliar brand-like headings are excluded before image matching.</p>
+        <details><summary>Automatically blocked brands</summary><div id="builtin-words" class="word-list"></div></details>
         <label for="blocked-words"><strong>Additional blocked words and phrases</strong></label>
         <p>One per line. Case and accents are ignored; partial words also match. Checks both title and description.</p>
         <textarea id="blocked-words" rows="8" placeholder="napríklad: súčiastky" spellcheck="false" disabled></textarea>

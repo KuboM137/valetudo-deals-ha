@@ -1,3 +1,12 @@
+# 0.4.0
+
+- Strict supported-brand/robot-vacuum gate, expanded automatic unsupported-brand filtering, and conservative rejection of unfamiliar named brands in generic headings.
+- Prioritize vague robot listings for image analysis; index Valetudo reference photos independently of OCR success.
+- Reject unsupported brands found by OCR and avoid cross-brand visual guesses on named-brand listings.
+- Cap image-match metadata at 2,000 records, expiring positive results after seven days and empty results after one day; photos remain RAM-only.
+- Image recognition enabled by default for new installs, 12 photo-reviewed listings per scan by default.
+- Inconclusive cheap candidates go to the dashboard's Needs review history instead of Signal by default. Toggle alert_unidentified in HA to restore text-only generic alerts.
+
 # 0.3.1
 
 - Always block Roomba, iRobot, Ecovacs and Deebot in listing titles, descriptions and brand-bearing URL slugs.

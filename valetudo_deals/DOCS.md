@@ -4,9 +4,9 @@ After installing or updating to 0.3.0, start the app and enable **Show in sideba
 
 The **Model prices** tab shows all supported model names, maximum prices in euros, enabled switches and exceptional-only settings. Edit one or more entries and click **Save changes**. Changes apply to the next scan without a restart; the dashboard settings take precedence over YAML price overrides for edited models. **Restore YAML prices** clears dashboard overrides and returns to the current add-on configuration. Disable a model to exclude it from text and image results (including free offers). The exceptional-only switch requires a known price within the selected limit.
 
-The **Word filter** tab shows permanently blocked unsupported brands (iRobot, Roomba, Ecovacs and Deebot) and lets you add up to 100 additional words or phrases, one per line (up to 80 characters each). Custom filters are case- and accent-insensitive substring matches of the normalized title and description. Built-in brands also check the URL slug and common spellings. Saving applies without a restart; queued alerts are rechecked before delivery. A broad word may hide legitimate listings, for example if a seller mentions it while comparing two robots.
+The **Word filter** tab shows the allowed catalog brand families and automatically blocked brands and lets you add up to 100 additional words or phrases, one per line (up to 80 characters each). Custom filters are case- and accent-insensitive substring matches of the normalized title and description. Built-in brands also check the URL slug and common spellings. Saving applies without a restart; queued alerts are rechecked before delivery. A broad word may hide legitimate listings, for example if a seller mentions it while comparing two robots.
 
-The **Recent deals** tab shows matches recorded after installing 0.3.0, including dry runs and notification submissions. A submitted alert indicates that Home Assistant accepted its service call, not that Signal received it. Up to 200 entries are stored locally. **Scan now** requests a scan; it does not bypass backoff or start concurrent scans.
+The **Recent deals** tab shows matches recorded after installing 0.3.0, including dry runs and notification submissions. **Needs review** shows cheap generic candidates without a supported-model identification; these do not trigger Signal by default. A submitted alert indicates that Home Assistant accepted its service call, not that Signal received it. Up to 200 entries are stored locally. **Scan now** requests a scan; it does not bypass backoff or start concurrent scans.
 
 The dashboard is admin-only through Home Assistant ingress; no host port is opened. Notification target, scan interval, image recognition and dry-run mode remain in the native app Configuration tab. Price edits and history persist in /data.
 
@@ -31,6 +31,14 @@ notify:
 
 More details: [official Signal integration](https://www.home-assistant.io/integrations/signal_messenger/) and [Signal REST API group instructions](https://github.com/bbernhard/signal-cli-rest-api/blob/master/doc/HOMEASSISTANT.md).
 
+## Brand and image-first filtering (0.4)
+
+Only advertised supported-brand/model names or genuinely generic robot-vacuum descriptions (such as "robotický vysávač") are eligible. A catalog brand is not a guarantee of model compatibility. The automatic blocklist includes common unsupported brands and the scanner rejects unfamiliar brand-like words in generic headings. An explicitly declared unknown brand, e.g. "značka Acme", also rules out a listing. Ambiguous wording may be missed; a completely unlabeled robot cannot be reliably classified as unsupported from text alone.
+
+The scanner prioritizes vague candidates for bounded image analysis and uses OCR to reject recognized unsupported brands. CLIP comparisons are still heuristic, not proof of compatibility. Cheap generic listings without a model match are saved in Needs review, but are not notified unless **alert_unidentified** is enabled. Exact recognized supported model names still alert in text mode when within configured prices.
+
+Image recognition is on by default for new installations. Existing users retain their selected options; set `image_recognition: true`, `vision_listings_per_scan: 12`, and `alert_unidentified: false` for the image-first policy.
+
 ## Options
 
 | Option | Default | Description |
@@ -41,6 +49,7 @@ More details: [official Signal integration](https://www.home-assistant.io/integr
 | recent_pages | 2 | How many recent category pages to inspect per scan. |
 | history_pages | 47 | Highest historical page index, rotated over time. Zero is first page. |
 | unknown_model_limit | 35 | EUR maximum for generic, unidentified robot listings. |
+| alert_unidentified | false | Also send generic, unidentified listings to Signal instead of only keeping them for manual review. |
 | include_negotiable_known | true | Also report supported-model listings with unknown or negotiable prices, except exceptional-only models. |
 | max_messages_per_scan | 8 | Maximum offers in a single notification batch. |
 | price_overrides | [] | Model-specific prices and strict numeric-price-only alerts; see example. |
@@ -92,7 +101,7 @@ ocr_model_labels: true
 verify_named_models: true
 vision_scan_generic: true
 vision_price_limit: 300
-vision_listings_per_scan: 6
+vision_listings_per_scan: 12
 vision_photos_per_listing: 3
 vision_similarity_percent: 78
 vision_margin_percent: 3
@@ -100,13 +109,13 @@ vision_cpu_threads: 2
 extra_references: []
 ```
 
-- Unknown advertisements (including plain "vysávač" when vision_scan_generic is enabled) with numeric prices at or below vision_price_limit can be examined independently of the ordinary EUR 35 generic alert limit. A possible model is still subject to its own price/exceptional-only ceiling. Unknown-price review is restricted to robot-related text. Explicit unsupported model names are not automatically relabelled.
+- Eligible advertisements with supported brand names or generic robot-vacuum descriptions with numeric prices at or below vision_price_limit can be examined independently of the ordinary EUR 35 generic alert limit. A possible model is still subject to its own price/exceptional-only ceiling. Unknown-price review is subject to the known-model negotiable-price setting. Explicit unsupported model names are not automatically relabelled.
 - Fetches only public Bazoš listing photos matching the listing ID. Tries up to the configured photo count. If the photo layout changes or a request fails, text matching continues.
 - OCR uses local Tesseract to extract matching names or model codes already present in models.json. It does NOT prove a supported hardware revision or retain raw OCR text.
 - A pinned quantized CLIP image encoder ([Xenova/clip-vit-base-patch32](https://huggingface.co/Xenova/clip-vit-base-patch32), MIT license, approximately 89 MB) downloads once on demand and is checksum-verified. No cloud inference service. ONNX Runtime uses CPU.
 - The [Valetudo supported robots page](https://valetudo.cloud/pages/general/supported-robots/) supplies 50 model-specific photo-strip URLs in references.json. Images are downloaded on demand, split into view crops, converted to embeddings and discarded. No third-party photos are bundled in GitHub. Reference indexing is incremental, up to 8 new URLs per scan; visual guesses begin only once at least 40 supported model references are indexed. OCR can operate earlier.
-- A match needs a minimum cosine similarity and separation from the second-best distinct model. Scores are heuristic similarities, NOT calibrated probabilities. Named ads retain their existing title/model evidence: images add a note, never override it. A guessed model is explicitly labelled "Possible match". Check the underside label, SoC/revision and rooting instructions independently. Uncertain generic ads under the existing generic price cap remain eligible unless a specific guessed model is over its price ceiling.
-- Reference vectors, model weights and derived listing results are cached under /data/vision. Raw seller photos are not stored or uploaded. Results expire after seven days; no-image results after one day. Image analysis increases CPU, memory, bandwidth and container size; text mode remains default. Initial model/index download can take several scans.
+- A match needs a minimum cosine similarity and separation from the second-best distinct model. Scores are heuristic similarities, NOT calibrated probabilities. Named ads retain their existing title/model evidence: images add a note, never override it. A guessed model is explicitly labelled "Possible match". Check the underside label, SoC/revision and rooting instructions independently. Uncertain generic ads under the existing generic price cap go to Needs review unless alert_unidentified is enabled. A specific guessed model over its ceiling is rejected.
+- Reference vectors, model weights and derived listing results are cached under /data/vision. Raw seller photos are not stored or uploaded. Results expire after seven days; no-image results after one day, with a hard cap of 2,000 listing-result records. Listing and reference photos are processed in RAM only; no photo archive is created. Image analysis increases CPU, memory, bandwidth and container size; image recognition is enabled by default for new installations. Initial model/index download can take several scans.
 - The image recognizer uses supported-model photos by default. To improve rejection, add authorized reference pictures of visually similar unsupported models under their *distinct unsupported model names*. These become negative candidates. A winning unsupported reference does not create a matched-model alert.
 
 ### Teardown galleries and permission
