@@ -105,7 +105,7 @@ def choose(ranked, threshold, margin):
 
 def photo_deal(item, cfg, result, base):
     """A visual candidate never overrides the advertised model or proves rootability."""
-    if watcher.ignored(item):
+    if watcher.ignored(item, cfg):
         return None
     if not result:
         return base
@@ -327,7 +327,7 @@ class Vision:
     def review(self,item,base):
         title=watcher.normalize(item["title"])
         description=watcher.normalize(item["description"])
-        if watcher.ignored(item):
+        if watcher.ignored(item, self.cfg):
             return None
         name=watcher.find_model(title,self.cfg)
         if name is None and not watcher.EXPLICIT.search(title):

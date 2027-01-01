@@ -1,3 +1,9 @@
+# 0.3.1
+
+- Always block Roomba, iRobot, Ecovacs and Deebot in listing titles, descriptions and brand-bearing URL slugs.
+- Add a persistent, editable word and phrase filter in the sidebar. Matching ignores capitalization and accents, supports partial words and never runs user regex.
+- Recheck pending and queued listings before notifications, including changes made during a scan.
+
 # 0.3.0
 
 - Supervisor ingress dashboard and Home Assistant sidebar entry.

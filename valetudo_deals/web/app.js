@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-let data=null, draft=new Map(), saving=false, loading=false;
+let data=null, draft=new Map(), saving=false, loading=false, wordDirty=false;
 const fmtTime=x=>x ? new Date(x*1000).toLocaleString(undefined,{dateStyle:'short',timeStyle:'short'}) : '—';
 const node=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 function notice(text,error=false){$('notice').textContent=text;$('notice').className=error?'error':'';}
@@ -27,6 +27,7 @@ function priceButtons(){
   $('save').disabled=!draft.size||saving;
   $('save').textContent=draft.size?'Save '+draft.size+' change'+(draft.size===1?'':'s'):'Save changes';
   $('reset').disabled=saving||!data||!data.models.some(m=>m.custom);
+  $('filter-save').disabled=saving||!wordDirty||!data;
 }
 function edit(m,key,value,row){
   const original=data.models.find(x=>x.name===m.name),next={...(draft.get(m.name)||original),[key]:value};
@@ -77,11 +78,11 @@ async function refresh(){
   try{
     const next=await request('state');
     if(saving)return;
-    if(draft.size&&data&&(next.revision!==data.revision||next.csrf!==data.csrf)){
-      notice('Prices changed in another session. Reload the page before saving.',true);
+    if((draft.size||wordDirty)&&data&&(next.revision!==data.revision||next.csrf!==data.csrf)){
+      notice('Settings changed in another session. Reload the page before saving.',true);
       data.status=next.status;data.history=next.history;status();renderDeals();return;
     }
-    const changed=!data||next.revision!==data.revision||next.csrf!==data.csrf;data=next;status();renderDeals();if(changed&&!draft.size)renderModels();
+    const changed=!data||next.revision!==data.revision||next.csrf!==data.csrf;data=next;status();renderDeals();if(changed&&!draft.size)renderModels();if(changed&&!wordDirty)renderWords();
   }catch(e){notice('Cannot connect to dashboard: '+e.message,true);}
   finally{loading=false;}
 }
@@ -101,13 +102,35 @@ async function reset(){
   catch(e){notice(e.message,true);}
   finally{saving=false;priceButtons();}
 }
-function tab(prices){
-  $('prices-panel').hidden=!prices;$('deals-panel').hidden=prices;
-  $('prices-tab').setAttribute('aria-selected',String(prices));$('deals-tab').setAttribute('aria-selected',String(!prices));
+function currentWords(){return $('blocked-words').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);}
+function wordCount(){$('word-count').textContent=currentWords().length+' / 100 phrases';}
+function renderWords(){
+  if(!data)return;
+  $('builtin-words').replaceChildren(...data.builtin_blocked_words.map(w=>node('span',w,'pill')));
+  $('blocked-words').disabled=false;
+  $('blocked-words').value=data.blocked_words.join('\n');
+  wordCount();priceButtons();
 }
-$('prices-tab').addEventListener('click',()=>tab(true));$('deals-tab').addEventListener('click',()=>tab(false));
+async function saveWords(){
+  if(!data||!wordDirty||saving)return;
+  const words=currentWords();
+  if(words.length>100||words.some(w=>w.length>80)){notice('Use up to 100 words or phrases, at most 80 characters each.',true);return;}
+  saving=true;priceButtons();
+  try{data=await request('words',{revision:data.revision,words});wordDirty=false;renderWords();status();notice('Word filter saved. New and queued alerts will be checked against it.');}
+  catch(e){notice(e.message,true);}
+  finally{saving=false;priceButtons();}
+}
+function tab(selected){
+  for(const name of ['deals','prices','filters']){
+    $(name+'-panel').hidden=name!==selected;
+    $(name+'-tab').setAttribute('aria-selected',String(name===selected));
+  }
+}
+$('prices-tab').addEventListener('click',()=>tab('prices'));$('deals-tab').addEventListener('click',()=>tab('deals'));$('filters-tab').addEventListener('click',()=>tab('filters'));
+$('blocked-words').addEventListener('input',()=>{wordDirty=JSON.stringify(currentWords())!==JSON.stringify(data?.blocked_words||[]);wordCount();priceButtons();});
+$('filter-save').addEventListener('click',saveWords);
 $('search').addEventListener('input',renderModels);$('model-filter').addEventListener('change',renderModels);$('deal-filter').addEventListener('change',renderDeals);
 $('save').addEventListener('click',save);$('reset').addEventListener('click',reset);
 $('scan').addEventListener('click',async()=>{if(!data)return;$('scan').disabled=true;try{await request('scan',{});notice('Scan requested.');await refresh();}catch(e){notice(e.message,true);$('scan').disabled=false;}});
-window.addEventListener('beforeunload',event=>{if(draft.size){event.preventDefault();event.returnValue='';}});
+window.addEventListener('beforeunload',event=>{if(draft.size||wordDirty){event.preventDefault();event.returnValue='';}});
 refresh();setInterval(refresh,5000);

@@ -22,6 +22,7 @@
     <nav aria-label="Dashboard sections" class="tabs">
       <button id="deals-tab" type="button" aria-selected="true">Recent deals</button>
       <button id="prices-tab" type="button" aria-selected="false">Model prices</button>
+      <button id="filters-tab" type="button" aria-selected="false">Word filter</button>
     </nav>
     <section id="deals-panel">
       <div class="section-head"><div><h2>Recent deals</h2><p>Matches recorded since this dashboard was installed. Always verify compatibility.</p></div><select id="deal-filter" aria-label="Filter results"><option value="all">All results</option><option value="live">Submitted to HA</option><option value="preview">Dry run</option></select></div>
@@ -37,6 +38,17 @@
       </div>
       <div class="table-wrap">
         <table><thead><tr><th scope="col">Model</th><th scope="col">Max price (€)</th><th scope="col">Enabled</th><th scope="col" title="Only alert if the price is known and within this ceiling">Exceptional only</th></tr></thead><tbody id="models"></tbody></table>
+      </div>
+    </section>
+    <section id="filters-panel" hidden>
+      <div class="section-head"><div><h2>Word filter</h2><p>Skip listings containing unwanted brands, words or phrases.</p></div></div>
+      <div class="filter-card">
+        <h3>Always blocked</h3>
+        <div id="builtin-words" class="word-list"></div>
+        <label for="blocked-words"><strong>Additional blocked words and phrases</strong></label>
+        <p>One per line. Case and accents are ignored; partial words also match. Checks both title and description.</p>
+        <textarea id="blocked-words" rows="8" placeholder="napríklad: súčiastky" spellcheck="false" disabled></textarea>
+        <div class="filter-actions"><small id="word-count">0 / 100 phrases</small><button id="filter-save" type="button" class="primary" disabled>Save word filter</button></div>
       </div>
     </section>
     <footer><span id="version"></span><a href="https://valetudo.cloud/pages/general/supported-robots/" target="_blank" rel="noopener noreferrer">Valetudo supported robots</a></footer>

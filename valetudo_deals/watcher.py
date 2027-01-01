@@ -106,10 +106,38 @@ def is_accessory(item):
         return True
     return False
 
-# Explicitly advertised, currently unsupported brands are not unidentified robots.
-UNSUPPORTED_BRAND = re.compile(r"\b(?:irobot|roomba|ecovacs|deebot)\b")
-def ignored(item):
-    return is_accessory(item) or bool(UNSUPPORTED_BRAND.search(normalize(item["title"])))
+# These unsupported brands are always blocked, including common spellings,
+# inflections and model numbers joined to the brand (e.g. Roomba980).
+BUILTIN_BLOCKED_WORDS = ("iRobot", "Roomba", "Ecovacs", "Deebot")
+UNSUPPORTED_BRAND = re.compile(r"(?:i\s*robot|roomb(?:a|y|u|ou|e)|ecovacs|deebot)")
+
+def normalized_blocked_words(words):
+    """Deduplicate normalized nonempty user phrases; reject invalid settings."""
+    if not isinstance(words, list) or len(words) > 100:
+        raise ValueError("Use up to 100 blocked words or phrases")
+    clean, seen = [], set()
+    for word in words:
+        if not isinstance(word, str) or not word.strip() or len(word.strip()) > 80:
+            raise ValueError("Each blocked word or phrase must be 1–80 characters")
+        key = normalize(word)
+        if not re.search(r"[a-z0-9]", key):
+            raise ValueError("Blocked phrases must contain letters or numbers")
+        if key not in seen:
+            clean.append(word.strip())
+            seen.add(key)
+    return clean
+
+def blocked(item, cfg=None):
+    text = normalize(str(item.get("title", ""))+" "+str(item.get("description", "")))
+    # The slug can still contain the advertised brand if a listing card is vague.
+    slug = normalize(urlsplit(str(item.get("url", ""))).path)
+    if UNSUPPORTED_BRAND.search(text) or UNSUPPORTED_BRAND.search(slug):
+        return True
+    # Deliberately match fragments as well as whole words; no user regex.
+    return any(term in text for w in (cfg or {}).get("blocked_words", []) if (term:=normalize(w)))
+
+def ignored(item, cfg=None):
+    return is_accessory(item) or blocked(item, cfg)
 
 BAD_SUFFIX = re.compile(r'^\s*(?:maxv|max|pure|pro|plus|ultra|master|gen ?[234]|generation ?[234]|2nd|3rd|4th|complete|ae|s|se|roller|heat|prime|s8|\d)\b')
 ROBOT = re.compile(r'\b(?:roboticky|roboticky vysavac|robot vysavac|robot vacuum|robot vacuum mop|roboticky mop|roboticky vysavac|roborock|dreame|mova|viomi|netbot|conga)\b')
@@ -134,7 +162,7 @@ def find_model(text, cfg):
 def classify(item, cfg):
     title = normalize(item['title'])
     desc = normalize(item['description'])
-    if ignored(item):
+    if ignored(item, cfg):
         return None
     price = price_value(item['price'])
     model = find_model(title, cfg)
@@ -201,7 +229,7 @@ def output(st, cfg):
 
 def refresh_queued(deal, cfg):
     """Revalidate pending deals against current prices and switches."""
-    if ignored(deal):
+    if ignored(deal, cfg):
         return None
     label = deal["model"]
     prefixes = ("Exceptional repeat candidate: ", "Exceptional repeat: ", "Possible match: ")
@@ -221,10 +249,13 @@ def refresh_queued(deal, cfg):
     prefix = ("Exceptional repeat candidate: " if model["exceptional_only"] else "Possible match: ") if candidate else ("Exceptional repeat: " if model["exceptional_only"] else "")
     return dict(deal, model=prefix+canonical, limit=model["max_price"], numeric_price=p)
 
-def scan(st,cfg):
-    # Pending/retry entries must respect newly saved prices and disabled models.
+def filter_queued(st, cfg):
+    # Pending/retry entries must respect newly saved prices and blocked words.
     st['pending'] = [d for i in st['pending'] if (d:=refresh_queued(i,cfg))]
     st['queue'] = {k:d for k,i in st['queue'].items() if (d:=refresh_queued(i,cfg))}
+
+def scan(st,cfg):
+    filter_queued(st,cfg)
     if st['pending']:
         return output(st,cfg)
     if time.time() < st.get('next_scan',0):

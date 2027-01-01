@@ -9,10 +9,11 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
+import watcher
 
 LOG = logging.getLogger(__name__)
 HERE = Path(__file__).parent
-VERSION = "0.3.0"
+VERSION = "0.3.1"
 INGRESS_PEER = "172.30.32.2"
 
 
@@ -41,6 +42,12 @@ class Dashboard:
         self.token = secrets.token_urlsafe(32)
         self.settings_path = self.path / "dashboard_prices.json"
         self.history_path = self.path / "dashboard_deals.json"
+        self.words_path = self.path / "dashboard_words.json"
+        try:
+            self.blocked_words = watcher.normalized_blocked_words(read_json(self.words_path, []))
+        except ValueError:
+            LOG.warning("Invalid stored blocked words; using defaults.")
+            self.blocked_words = []
         saved = read_json(self.settings_path, {})
         self.overrides = saved if isinstance(saved, dict) else {}
         saved_history = read_json(self.history_path, [])
@@ -53,6 +60,7 @@ class Dashboard:
     def effective(self):
         with self.lock:
             cfg = copy.deepcopy(self.base)
+            cfg["blocked_words"] = list(self.blocked_words)
             for model in cfg["models"]:
                 model["enabled"] = True
                 entry = self.overrides.get(model["name"])
@@ -102,6 +110,18 @@ class Dashboard:
             self.revision += 1
         return self.snapshot()
 
+    def update_words(self, payload):
+        if not isinstance(payload, dict) or type(payload.get("revision")) is not int:
+            raise ValueError("Invalid filter update")
+        words = watcher.normalized_blocked_words(payload.get("words"))
+        with self.lock:
+            if payload["revision"] != self.revision:
+                raise Conflict("Settings changed in another session. Refresh and retry.")
+            atomic_json(self.words_path, words)
+            self.blocked_words = words
+            self.revision += 1
+        return self.snapshot()
+
     def request_scan(self):
         with self.lock:
             now = time.monotonic()
@@ -142,6 +162,7 @@ class Dashboard:
                        "custom":m["name"] in self.overrides} for m in cfg["models"]]
             return {"version":VERSION, "csrf":self.token, "revision":self.revision,
                     "models":models, "history":copy.deepcopy(self.history),
+                    "blocked_words":list(self.blocked_words), "builtin_blocked_words":list(watcher.BUILTIN_BLOCKED_WORDS),
                     "status":dict(self.status, pending=self.wake.is_set()), "dry_run":self.dry_run,
                     "interval":self.interval, "image_recognition":self.base["image_recognition"]}
 
@@ -202,7 +223,7 @@ def make_handler(dashboard, allowed_peer=INGRESS_PEER):
             if not self.authorized():
                 return
             route = urlsplit(self.path).path
-            if route not in ("/api/prices", "/api/prices/reset", "/api/scan"):
+            if route not in ("/api/prices", "/api/prices/reset", "/api/words", "/api/scan"):
                 self.respond(404, {"error":"Not found"})
                 return
             token = self.headers.get("X-Deal-CSRF", "")
@@ -221,6 +242,8 @@ def make_handler(dashboard, allowed_peer=INGRESS_PEER):
                     result = dashboard.update_prices(payload)
                 elif route == "/api/prices/reset":
                     result = dashboard.reset_prices(payload)
+                elif route == "/api/words":
+                    result = dashboard.update_words(payload)
                 else:
                     dashboard.request_scan()
                     result = {"queued":True}

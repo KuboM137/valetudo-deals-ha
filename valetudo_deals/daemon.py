@@ -100,6 +100,11 @@ def acknowledge(st):
 def cycle(cfg, action, dry_run, dashboard=None):
     st = watcher.read_state()
     batch = watcher.scan(st, cfg)
+    if dashboard:
+        # A filter edited during an active scan also applies before notification.
+        latest = dashboard.effective()
+        watcher.filter_queued(st, latest)
+        batch = watcher.output(st, latest)
     if not batch["count"]:
         LOG.info("No new matching offers.")
         return 0
