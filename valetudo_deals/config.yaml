@@ -1,0 +1,63 @@
+name: Valetudo Deal Watcher
+version: "0.2.0"
+slug: valetudo_deals
+description: Monitor Bazos.sk for potentially rootable robot vacuum bargains.
+url: https://github.com/KuboM137/valetudo-deals-ha
+arch:
+  - aarch64
+  - amd64
+startup: application
+boot: auto
+init: true
+homeassistant_api: true
+options:
+  dry_run: true
+  scan_interval_minutes: 5
+  notify_action: notify.signal_valetudo
+  recent_pages: 2
+  history_pages: 47
+  unknown_model_limit: 35
+  include_negotiable_known: true
+  max_messages_per_scan: 8
+  image_recognition: false
+  recognize_unknown_models: true
+  ocr_model_labels: true
+  verify_named_models: true
+  vision_scan_generic: true
+  vision_price_limit: 300
+  vision_listings_per_scan: 6
+  vision_photos_per_listing: 3
+  vision_similarity_percent: 78
+  vision_margin_percent: 3
+  vision_cpu_threads: 2
+  extra_references: []
+  price_overrides: []
+schema:
+  dry_run: bool
+  scan_interval_minutes: int(5,1440)
+  notify_action: str
+  recent_pages: int(1,3)
+  history_pages: int(2,49)
+  unknown_model_limit: int(0,1000)
+  include_negotiable_known: bool
+  max_messages_per_scan: int(1,10)
+  image_recognition: bool
+  recognize_unknown_models: bool
+  ocr_model_labels: bool
+  verify_named_models: bool
+  vision_scan_generic: bool
+  vision_price_limit: int(0,10000)
+  vision_listings_per_scan: int(1,20)
+  vision_photos_per_listing: int(1,8)
+  vision_similarity_percent: int(50,100)
+  vision_margin_percent: int(1,20)
+  vision_cpu_threads: int(1,8)
+  extra_references:
+    - model: str
+      url: url
+      gallery: bool?
+      strip: bool?
+  price_overrides:
+    - model: str
+      max_price: int(0,10000)
+      exceptional_only: bool

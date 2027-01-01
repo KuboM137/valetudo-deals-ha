@@ -1,0 +1,116 @@
+# Configuration
+
+1. Configure any existing legacy Home Assistant notification action (e.g. Signal).
+2. In app Configuration, enter its exact service name as notify_action (default notify.signal_valetudo). Start the app.
+3. Inspect the logs for listing matches and parse/network errors. Dry run is on initially: it never sends alerts, and its temporary deduplication history is separate from live mode.
+4. Set dry_run to false, save, and restart when you are ready for alerts. Disable any previous watcher automation to avoid duplicates.
+
+Signal users can create a dedicated group in their phone app, add HA's separate Signal identity, obtain the full group ID via the REST API `GET /v1/groups/{HA sender number}`, then add a separate notifier to the existing HA notify list. Reuse the existing Signal REST URL and sender secrets; store the group ID locally in secrets.yaml. Example:
+
+```yaml
+notify:
+  - name: signal_valetudo
+    platform: signal_messenger
+    url: !secret signal_api_url
+    number: !secret signal_sender_number
+    recipients:
+      - !secret signal_valetudo_group_id
+```
+
+More details: [official Signal integration](https://www.home-assistant.io/integrations/signal_messenger/) and [Signal REST API group instructions](https://github.com/bbernhard/signal-cli-rest-api/blob/master/doc/HOMEASSISTANT.md).
+
+## Options
+
+| Option | Default | Description |
+|---|---|---|
+| dry_run | true | Preview matches in logs without sending. |
+| scan_interval_minutes | 5 | Time to wait between scans, minimum 5 minutes. |
+| notify_action | notify.signal_valetudo | Legacy notify service name; use a notifier with its recipient already configured. |
+| recent_pages | 2 | How many recent category pages to inspect per scan. |
+| history_pages | 47 | Highest historical page index, rotated over time. Zero is first page. |
+| unknown_model_limit | 35 | EUR maximum for generic, unidentified robot listings. |
+| include_negotiable_known | true | Also report supported-model listings with unknown or negotiable prices, except exceptional-only models. |
+| max_messages_per_scan | 8 | Maximum offers in a single notification batch. |
+| price_overrides | [] | Model-specific prices and strict numeric-price-only alerts; see example. |
+
+The full initial price table is in [models.json](models.json). These are editable alert estimates, not market valuations. All 50 models from the official supported list as of 2026-12-30 are represented by name/aliases. Match does not guarantee rootability—check the serial, revision and board. Review [Valetudo supported robots](https://valetudo.cloud/pages/general/supported-robots/) before buying.
+
+Example configuration for owners who have already rooted six models:
+
+```yaml
+price_overrides:
+  - model: Roborock S5
+    max_price: 15
+    exceptional_only: true
+  - model: Roborock S6
+    max_price: 20
+    exceptional_only: true
+  - model: Roborock S7
+    max_price: 35
+    exceptional_only: true
+  - model: Xiaomi Vacuum-Mop P
+    max_price: 10
+    exceptional_only: true
+  - model: Dreame L10 Pro
+    max_price: 20
+    exceptional_only: true
+  - model: Xiaomi Vacuum-Mop 2 Ultra
+    max_price: 25
+    exceptional_only: true
+```
+
+## Privacy and permissions
+
+The add-on only reads public listing pages and calls the configured Home Assistant notify action. It never contacts sellers, buys items, or collects seller phone numbers. No extra host mounts, ports, Docker access, or privileged mode. Core API access is required to send the notification; Supervisor's token grants broad HA administrator access, so only install code you trust. The token stays in the app environment and is never sent to Bazoš. Group IDs and phone numbers are never needed in the public repository.
+
+## Limitations
+
+This release scans the Vysávače category nationwide, not all other Bazoš categories. It uses public listing cards because live RSS field coverage could not be verified. Prices and model titles can be ambiguous, and Bazoš may change its layout or block requests. The scanner backs off when pages fail; it should not be used to circumvent access restrictions. A price decrease is found when the page containing the listing is next scanned. Existing listing IDs are deduplicated and stored in HA's persistent /data. A new ad ID is considered a new listing. Notification submissions are retried if the HA service call fails; if delivery is uncertain, retries could cause duplicates. A successful HA API response does not itself guarantee Signal delivery.
+
+Live website access and Supervisor installation are not yet tested. The release is experimental. Use dry run first.
+
+## Optional local image recognition (0.2.0)
+
+Enable in Configuration, initially with dry_run enabled:
+
+```yaml
+image_recognition: true
+recognize_unknown_models: true
+ocr_model_labels: true
+verify_named_models: true
+vision_scan_generic: true
+vision_price_limit: 300
+vision_listings_per_scan: 6
+vision_photos_per_listing: 3
+vision_similarity_percent: 78
+vision_margin_percent: 3
+vision_cpu_threads: 2
+extra_references: []
+```
+
+- Unknown advertisements (including plain "vysávač" when vision_scan_generic is enabled) with numeric prices at or below vision_price_limit can be examined independently of the ordinary EUR 35 generic alert limit. A possible model is still subject to its own price/exceptional-only ceiling. Unknown-price review is restricted to robot-related text. Explicit unsupported model names are not automatically relabelled.
+- Fetches only public Bazoš listing photos matching the listing ID. Tries up to the configured photo count. If the photo layout changes or a request fails, text matching continues.
+- OCR uses local Tesseract to extract matching names or model codes already present in models.json. It does NOT prove a supported hardware revision or retain raw OCR text.
+- A pinned quantized CLIP image encoder ([Xenova/clip-vit-base-patch32](https://huggingface.co/Xenova/clip-vit-base-patch32), MIT license, approximately 89 MB) downloads once on demand and is checksum-verified. No cloud inference service. ONNX Runtime uses CPU.
+- The [Valetudo supported robots page](https://valetudo.cloud/pages/general/supported-robots/) supplies 50 model-specific photo-strip URLs in references.json. Images are downloaded on demand, split into view crops, converted to embeddings and discarded. No third-party photos are bundled in GitHub. Reference indexing is incremental, up to 8 new URLs per scan; visual guesses begin only once at least 40 supported model references are indexed. OCR can operate earlier.
+- A match needs a minimum cosine similarity and separation from the second-best distinct model. Scores are heuristic similarities, NOT calibrated probabilities. Named ads retain their existing title/model evidence: images add a note, never override it. A guessed model is explicitly labelled "Possible match". Check the underside label, SoC/revision and rooting instructions independently. Uncertain generic ads under the existing generic price cap remain eligible unless a specific guessed model is over its price ceiling.
+- Reference vectors, model weights and derived listing results are cached under /data/vision. Raw seller photos are not stored or uploaded. Results expire after seven days; no-image results after one day. Image analysis increases CPU, memory, bandwidth and container size; text mode remains default. Initial model/index download can take several scans.
+- The image recognizer uses supported-model photos by default. To improve rejection, add authorized reference pictures of visually similar unsupported models under their *distinct unsupported model names*. These become negative candidates. A winning unsupported reference does not create a matched-model alert.
+
+### Teardown galleries and permission
+
+Dennis Giese's [Robotinfo](https://robotinfo.dev/) asks people to contact him before using his photos. No Robotinfo or dontvacuum.me images are downloaded automatically. After obtaining permission you may add direct HTTPS image URLs or a gallery page, associating each with its exact model name. The allowed sources are valetudo.cloud, robotinfo.dev and dontvacuum.me. This example deliberately uses a placeholder, not a real gallery URL:
+
+```yaml
+extra_references:
+  - model: Dreame L10 Pro
+    url: https://dontvacuum.me/REPLACE_WITH_AUTHORIZED_IMAGE_OR_GALLERY
+    gallery: true
+    strip: false
+```
+
+For galleries, only up to eight same-host image links are examined. Use direct photo URLs for precisely labelled views; excessive close-up PCB/component images may degrade recognition of complete robots. The implementation is intended for visual triage, not a guarantee of compatibility.
+
+### Test status
+
+The photo URL extractor, ranking, thresholds, reference manifest coverage and integration with scanning are tested with synthetic fixtures. Live Bazoš photos, model download/inference and HAOS container build have not been verified in the development environment. Check logs in dry-run before relying on live alerts.

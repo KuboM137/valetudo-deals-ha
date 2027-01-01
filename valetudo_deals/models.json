@@ -1,0 +1,513 @@
+{
+  "recent_pages": 2,
+  "history_pages": 47,
+  "unknown_model_limit": 35,
+  "include_negotiable_known": true,
+  "max_messages_per_scan": 8,
+  "models": [
+    {
+      "name": "Xiaomi V1",
+      "max_price": 30,
+      "aliases": [
+        "xiaomi mi robot vacuum",
+        "xiaomi mi robot vysavac",
+        "xiaomi v1",
+        "sdjqr01rr",
+        "sdjqr02rr"
+      ],
+      "note": "Check exact model; later production requires disassembly.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Xiaomi 1C",
+      "max_price": 35,
+      "aliases": [
+        "xiaomi 1c",
+        "mi robot vacuum mop",
+        "stytj01zhm"
+      ],
+      "note": "Only dreame.vacuum.mc1808 revision.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Xiaomi 1T",
+      "max_price": 45,
+      "aliases": [
+        "xiaomi 1t",
+        "xiaomi mijia 1t",
+        "mi robot vacuum mop 2 pro+",
+        "mi robot vacuum mop 1t",
+        "stytj02zhm"
+      ],
+      "note": "Check serial P2041/P2074.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Xiaomi P2148",
+      "max_price": 50,
+      "aliases": [
+        "p2148",
+        "mijia robot vacuum mop ultra slim",
+        "mijia ultra thin robot vacuum",
+        "mijia ultra slim"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Xiaomi Vacuum-Mop P",
+      "max_price": 35,
+      "aliases": [
+        "mi robot vacuum mop p",
+        "mi robot vacuum mop pro",
+        "xiaomi vacuum mop p",
+        "xiaomi vacuum mop pro",
+        "styj02ym"
+      ],
+      "note": "avoid viomi.vacuum.v8 and ijai.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Xiaomi Vacuum-Mop 2 Ultra",
+      "max_price": 90,
+      "aliases": [
+        "mi robot vacuum mop 2 ultra",
+        "xiaomi vacuum mop 2 ultra",
+        "bhr5195eu"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Xiaomi X10 Plus",
+      "max_price": 130,
+      "aliases": [
+        "xiaomi robot vacuum x10 plus",
+        "xiaomi robot vacuum x10+",
+        "xiaomi x10 plus",
+        "xiaomi x10+"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame D9",
+      "max_price": 45,
+      "aliases": [
+        "dreame d9",
+        "dreame bot d9"
+      ],
+      "note": "Only original 3-button D9; not Max.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame D9 Pro",
+      "max_price": 45,
+      "aliases": [
+        "dreame d9 pro",
+        "dreame bot d9 pro"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame F9",
+      "max_price": 40,
+      "aliases": [
+        "dreame f9",
+        "dreame bot f9"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame L10 Pro",
+      "max_price": 65,
+      "aliases": [
+        "dreame l10 pro",
+        "dreame bot l10 pro"
+      ],
+      "note": "replacement PCB not rootable.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame Z10 Pro",
+      "max_price": 80,
+      "aliases": [
+        "dreame z10 pro",
+        "dreame bot z10 pro"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame W10",
+      "max_price": 90,
+      "aliases": [
+        "dreame w10",
+        "dreame bot w10"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame W10 Pro",
+      "max_price": 120,
+      "aliases": [
+        "dreame w10 pro",
+        "dreame bot w10 pro"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame L10s Ultra",
+      "max_price": 150,
+      "aliases": [
+        "dreame l10s ultra",
+        "dreame bot l10s ultra"
+      ],
+      "note": "Not Gen 2/Gen 3.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame D10s Pro",
+      "max_price": 70,
+      "aliases": [
+        "dreame d10s pro",
+        "dreame bot d10s pro"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame D10s Plus",
+      "max_price": 85,
+      "aliases": [
+        "dreame d10s plus",
+        "dreame d10s+",
+        "dreame bot d10s plus"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame L10s Pro Ultra Heat",
+      "max_price": 210,
+      "aliases": [
+        "dreame l10s pro ultra heat",
+        "dreame bot l10s pro ultra heat"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame L20 Ultra",
+      "max_price": 180,
+      "aliases": [
+        "dreame l20 ultra",
+        "dreame bot l20 ultra"
+      ],
+      "note": "Check SoC; Rockchip revision is not rootable.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame X30 Ultra",
+      "max_price": 220,
+      "aliases": [
+        "dreame x30 ultra",
+        "dreame bot x30 ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame L40 Ultra",
+      "max_price": 250,
+      "aliases": [
+        "dreame l40 ultra",
+        "dreame bot l40 ultra"
+      ],
+      "note": "Check exact variant.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame X40 Ultra",
+      "max_price": 300,
+      "aliases": [
+        "dreame x40 ultra",
+        "dreame bot x40 ultra"
+      ],
+      "note": "Check exact variant.",
+      "exceptional_only": false
+    },
+    {
+      "name": "Dreame X40 Master",
+      "max_price": 320,
+      "aliases": [
+        "dreame x40 master",
+        "dreame bot x40 master"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "MOVA Z500",
+      "max_price": 100,
+      "aliases": [
+        "mova z500"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "MOVA S20 Ultra",
+      "max_price": 150,
+      "aliases": [
+        "mova s20 ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "MOVA P10 Pro Ultra",
+      "max_price": 230,
+      "aliases": [
+        "mova p10 pro ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "MOVA V50 Ultra",
+      "max_price": 400,
+      "aliases": [
+        "mova v50 ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "MOVA Z60 Ultra Roller",
+      "max_price": 420,
+      "aliases": [
+        "mova z60 ultra roller"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S5",
+      "max_price": 40,
+      "aliases": [
+        "roborock s5",
+        "roborock s50",
+        "roborock s51",
+        "roborock s55",
+        "s502-00"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S6",
+      "max_price": 55,
+      "aliases": [
+        "roborock s6"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S6 Pure",
+      "max_price": 55,
+      "aliases": [
+        "roborock s6 pure"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S4",
+      "max_price": 40,
+      "aliases": [
+        "roborock s4"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S4 Max",
+      "max_price": 50,
+      "aliases": [
+        "roborock s4 max"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S5 Max",
+      "max_price": 65,
+      "aliases": [
+        "roborock s5 max"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S7",
+      "max_price": 85,
+      "aliases": [
+        "roborock s7",
+        "roborock s7+"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock S7 Pro Ultra",
+      "max_price": 150,
+      "aliases": [
+        "roborock s7 pro ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Roborock Q7 Max",
+      "max_price": 75,
+      "aliases": [
+        "roborock q7 max",
+        "roborock q7 max+"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Viomi V6",
+      "max_price": 35,
+      "aliases": [
+        "viomi v6",
+        "viomi v2",
+        "viomi v2 pro",
+        "viomi cleaning robot",
+        "v-rvclm21b"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Viomi SE",
+      "max_price": 35,
+      "aliases": [
+        "viomi se",
+        "v-rvclm21a"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Eureka J15 Max Ultra",
+      "max_price": 300,
+      "aliases": [
+        "eureka j15 max ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Eureka J15 Pro Ultra",
+      "max_price": 220,
+      "aliases": [
+        "eureka j15 pro ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Eureka J15 Ultra",
+      "max_price": 180,
+      "aliases": [
+        "eureka j15 ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Eureka J12 Ultra",
+      "max_price": 110,
+      "aliases": [
+        "eureka j12 ultra"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Eureka E20 Evo Plus",
+      "max_price": 110,
+      "aliases": [
+        "eureka e20 evo plus",
+        "eureka e20 evo+"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Eureka E20 Plus",
+      "max_price": 90,
+      "aliases": [
+        "eureka e20 plus",
+        "eureka e20+"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Cecotec Conga 3290",
+      "max_price": 30,
+      "aliases": [
+        "conga 3290"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Cecotec Conga 3790",
+      "max_price": 35,
+      "aliases": [
+        "conga 3790"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Proscenic M6 Pro",
+      "max_price": 40,
+      "aliases": [
+        "proscenic m6 pro"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "Commodore CVR 200",
+      "max_price": 30,
+      "aliases": [
+        "commodore cvr 200",
+        "commodore cvr200"
+      ],
+      "note": "",
+      "exceptional_only": false
+    },
+    {
+      "name": "IKOHS Netbot LS22",
+      "max_price": 35,
+      "aliases": [
+        "ikohs netbot ls22",
+        "netbot ls22"
+      ],
+      "note": "",
+      "exceptional_only": false
+    }
+  ]
+}
