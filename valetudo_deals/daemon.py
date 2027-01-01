@@ -5,6 +5,7 @@ import os
 import re
 import signal
 import threading
+import time
 from pathlib import Path
 from urllib.request import Request, build_opener, HTTPRedirectHandler
 import watcher
@@ -96,24 +97,37 @@ def acknowledge(st):
     st["notified"] = {k:v for k,v in st["notified"].items() if v.get("at", 0) > time.time()-120*86400}
     watcher.save(st)
 
-def cycle(cfg, action, dry_run):
+def cycle(cfg, action, dry_run, dashboard=None):
     st = watcher.read_state()
     batch = watcher.scan(st, cfg)
     if not batch["count"]:
         LOG.info("No new matching offers.")
-        return
+        return 0
     if dry_run:
         LOG.info("DRY RUN — %d offer(s):\n%s", batch["count"], batch["message"])
+        if dashboard:
+            dashboard.record(st["pending"], "preview")
     else:
-        notify(action, batch["message"])
+        try:
+            notify(action, batch["message"])
+        except Exception:
+            if dashboard:
+                dashboard.record(st["pending"], "pending")
+            raise
         LOG.info("HA accepted notification for %d offer(s).", batch["count"])
+        if dashboard:
+            dashboard.record(st["pending"], "live")
     acknowledge(st)
+    return batch["count"]
 
 def main():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     DATA.mkdir(parents=True, exist_ok=True)
     options = json.loads((DATA / "options.json").read_text())
     cfg, interval, action, dry_run = load_options(options)
+    from dashboard import Dashboard, start
+    dashboard = Dashboard(DATA, cfg, interval, dry_run)
+    server = start(dashboard)
     # Separate dry-run and live state. Previewing never suppresses future live alerts.
     watcher.STATE = DATA / ("preview_state.json" if dry_run else "state.json")
     if cfg["image_recognition"]:
@@ -122,16 +136,48 @@ def main():
             watcher.VISION = Vision(DATA/"vision",cfg)
         except Exception as exc:
             LOG.warning("Vision initialization failed (%s), using text mode.",type(exc).__name__)
+    def shutdown(*_):
+        STOP.set()
+        dashboard.wake.set()
     for sig in (signal.SIGTERM, signal.SIGINT):
-        signal.signal(sig, lambda *_: STOP.set())
+        signal.signal(sig, shutdown)
     LOG.info("Monitoring Slovakia; %d models, interval %d min, dry_run=%s.", len(cfg["models"]), interval, dry_run)
-    while not STOP.is_set():
-        try:
-            cycle(cfg, action, dry_run)
-        except Exception as exc:
-            # Do not log request headers, tokens or local configuration.
-            LOG.error("Scan/notification failed: %s (%s)", type(exc).__name__, str(exc))
-        STOP.wait(interval * 60)
+    LOG.info("Sidebar dashboard available through Supervisor ingress.")
+    try:
+        while not STOP.is_set():
+            with dashboard.lock:
+                dashboard.wake.clear()
+                dashboard.set_status(scanning=True, next_scan=None, last_error=None)
+                effective = dashboard.effective()
+            if watcher.VISION is not None:
+                watcher.VISION.cfg = effective
+            count = 0
+            error = None
+            try:
+                count = cycle(effective, action, dry_run, dashboard)
+                st = watcher.read_state()
+                if st.get("next_scan", 0) > time.time():
+                    error = "Bazoš retry backoff active"
+            except Exception as exc:
+                error = "Scan or notification failed ("+type(exc).__name__+")"
+                LOG.error("%s",error)
+            if watcher.VISION is not None:
+                v = watcher.VISION
+                if v.session is not None:
+                    vision_status = "CLIP ready" if v.active_refs else f"Indexing references ({len(v.refs)})"
+                elif v.model_retry_after > time.time():
+                    vision_status = "CLIP retry pending; OCR active"
+                else:
+                    vision_status = "Waiting for photos"
+            else:
+                vision_status = "Vision unavailable" if cfg["image_recognition"] else "Off"
+            now = time.time()
+            dashboard.set_status(scanning=False, last_scan=now, next_scan=now+interval*60,
+                                 last_count=count, last_error=error, vision=vision_status)
+            dashboard.wake.wait(interval*60)
+    finally:
+        server.shutdown()
+        server.server_close()
 
 if __name__ == "__main__":
     main()

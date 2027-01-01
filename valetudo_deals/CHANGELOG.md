@@ -1,3 +1,11 @@
+# 0.3.0
+
+- Supervisor ingress dashboard and Home Assistant sidebar entry.
+- Editable price ceilings, exceptional-only and enabled switches for every model, with search, live save and reset to YAML settings.
+- Recent deal history, scanner status and manual scan requests (one per minute, respecting network backoff).
+- Persist dashboard edits and history locally across restarts.
+- Apply current model settings to queued notifications and image matches; reject explicit Roomba and Ecovacs ads.
+
 # 0.2.1
 
 - Reject accessory-only listings in both text and photo matching, including filters, replacement parts and accessory bundles; retain complete robots sold with extras or for repair.

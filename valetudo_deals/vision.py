@@ -105,6 +105,8 @@ def choose(ranked, threshold, margin):
 
 def photo_deal(item, cfg, result, base):
     """A visual candidate never overrides the advertised model or proves rootability."""
+    if watcher.ignored(item):
+        return None
     if not result:
         return base
     by_name = {m["name"]:m for m in cfg["models"]}
@@ -121,6 +123,8 @@ def photo_deal(item, cfg, result, base):
     if photo not in by_name:
         return dict(base,note=(base["note"]+" "+hint).strip()) if base else None
     m = by_name[photo]
+    if not m.get("enabled", True):
+        return None
     price = watcher.price_value(item["price"])
     if price is None and (m["exceptional_only"] or not cfg["include_negotiable_known"]):
         return None
@@ -323,7 +327,7 @@ class Vision:
     def review(self,item,base):
         title=watcher.normalize(item["title"])
         description=watcher.normalize(item["description"])
-        if watcher.is_accessory(item):
+        if watcher.ignored(item):
             return None
         name=watcher.find_model(title,self.cfg)
         if name is None and not watcher.EXPLICIT.search(title):

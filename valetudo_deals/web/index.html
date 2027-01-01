@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Valetudo Deals</title>
+  <link rel="stylesheet" href="./style.css">
+  <script src="./app.js" defer></script>
+</head>
+<body>
+  <main>
+    <header class="top">
+      <div><h1>Valetudo Deals</h1><p>Bazoš.sk · Slovakia</p></div>
+      <button id="scan" class="primary" type="button" disabled>Scan now</button>
+    </header>
+    <div id="notice" role="status" aria-live="polite"></div>
+    <section class="summary" aria-label="Scanner status">
+      <div class="tile"><span>Scanner</span><strong id="scanner">Connecting…</strong><small id="next">—</small></div>
+      <div class="tile"><span>Notifications</span><strong id="mode">—</strong><small id="last">—</small></div>
+      <div class="tile"><span>Enabled models</span><strong id="enabled">—</strong><small id="vision">—</small></div>
+    </section>
+    <nav aria-label="Dashboard sections" class="tabs">
+      <button id="deals-tab" type="button" aria-selected="true">Recent deals</button>
+      <button id="prices-tab" type="button" aria-selected="false">Model prices</button>
+    </nav>
+    <section id="deals-panel">
+      <div class="section-head"><div><h2>Recent deals</h2><p>Matches recorded since this dashboard was installed. Always verify compatibility.</p></div><select id="deal-filter" aria-label="Filter results"><option value="all">All results</option><option value="live">Submitted to HA</option><option value="preview">Dry run</option></select></div>
+      <div id="deals" class="deals"></div>
+    </section>
+    <section id="prices-panel" hidden>
+      <div class="section-head"><div><h2>Model prices</h2><p>Changes apply to the next scan. Saved dashboard settings override YAML price overrides for edited models.</p></div></div>
+      <div class="controls">
+        <input id="search" type="search" placeholder="Search models…" aria-label="Search models">
+        <select id="model-filter" aria-label="Model filter"><option value="all">All models</option><option value="enabled">Enabled</option><option value="disabled">Disabled</option><option value="exceptional">Exceptional only</option></select>
+        <button id="reset" type="button" class="subtle" disabled>Restore YAML prices</button>
+        <button id="save" type="button" class="primary" disabled>Save changes</button>
+      </div>
+      <div class="table-wrap">
+        <table><thead><tr><th scope="col">Model</th><th scope="col">Max price (€)</th><th scope="col">Enabled</th><th scope="col" title="Only alert if the price is known and within this ceiling">Exceptional only</th></tr></thead><tbody id="models"></tbody></table>
+      </div>
+    </section>
+    <footer><span id="version"></span><a href="https://valetudo.cloud/pages/general/supported-robots/" target="_blank" rel="noopener noreferrer">Valetudo supported robots</a></footer>
+  </main>
+</body>
+</html>

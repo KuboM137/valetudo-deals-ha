@@ -1,3 +1,13 @@
+# Dashboard
+
+After installing or updating to 0.3.0, start the app and enable **Show in sidebar** on its Info page, or click **Open Web UI**.
+
+The **Model prices** tab shows all supported model names, maximum prices in euros, enabled switches and exceptional-only settings. Edit one or more entries and click **Save changes**. Changes apply to the next scan without a restart; the dashboard settings take precedence over YAML price overrides for edited models. **Restore YAML prices** clears dashboard overrides and returns to the current add-on configuration. Disable a model to exclude it from text and image results (including free offers). The exceptional-only switch requires a known price within the selected limit.
+
+The **Recent deals** tab shows matches recorded after installing 0.3.0, including dry runs and notification submissions. A submitted alert indicates that Home Assistant accepted its service call, not that Signal received it. Up to 200 entries are stored locally. **Scan now** requests a scan; it does not bypass backoff or start concurrent scans.
+
+The dashboard is admin-only through Home Assistant ingress; no host port is opened. Notification target, scan interval, image recognition and dry-run mode remain in the native app Configuration tab. Price edits and history persist in /data.
+
 # Configuration
 
 1. Configure any existing legacy Home Assistant notification action (e.g. Signal).

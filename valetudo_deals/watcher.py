@@ -106,6 +106,11 @@ def is_accessory(item):
         return True
     return False
 
+# Explicitly advertised, currently unsupported brands are not unidentified robots.
+UNSUPPORTED_BRAND = re.compile(r"\b(?:irobot|roomba|ecovacs|deebot)\b")
+def ignored(item):
+    return is_accessory(item) or bool(UNSUPPORTED_BRAND.search(normalize(item["title"])))
+
 BAD_SUFFIX = re.compile(r'^\s*(?:maxv|max|pure|pro|plus|ultra|master|gen ?[234]|generation ?[234]|2nd|3rd|4th|complete|ae|s|se|roller|heat|prime|s8|\d)\b')
 ROBOT = re.compile(r'\b(?:roboticky|roboticky vysavac|robot vysavac|robot vacuum|robot vacuum mop|roboticky mop|roboticky vysavac|roborock|dreame|mova|viomi|netbot|conga)\b')
 EXPLICIT = re.compile(r'\b(?:[a-z]{1,4}\s?\d{1,4}[a-z0-9]*|\d{3,5})\b')
@@ -129,13 +134,15 @@ def find_model(text, cfg):
 def classify(item, cfg):
     title = normalize(item['title'])
     desc = normalize(item['description'])
-    if is_accessory(item):
+    if ignored(item):
         return None
     price = price_value(item['price'])
     model = find_model(title, cfg)
     if model is None and not EXPLICIT.search(title):
         model = find_model(desc, cfg)
     if model:
+        if not model.get('enabled', True):
+            return None
         limit = model['max_price']
         if price is None and (model['exceptional_only'] or not cfg['include_negotiable_known']):
             return None
@@ -192,10 +199,32 @@ def output(st, cfg):
     save(st)
     return {'count':len(st['pending']), 'message':'\n\n'.join(message(i) for i in st['pending'])}
 
+def refresh_queued(deal, cfg):
+    """Revalidate pending deals against current prices and switches."""
+    if ignored(deal):
+        return None
+    label = deal["model"]
+    prefixes = ("Exceptional repeat candidate: ", "Exceptional repeat: ", "Possible match: ")
+    canonical = next((label[len(p):] for p in prefixes if label.startswith(p)), label)
+    model = next((m for m in cfg["models"] if m["name"] == canonical), None)
+    if model is None:
+        # An unknown result might have been named by a later model definition.
+        return classify(deal, cfg) if label.startswith("Unidentified") else None
+    if not model.get("enabled", True):
+        return None
+    p = price_value(deal["price"])
+    if p is None and (model["exceptional_only"] or not cfg["include_negotiable_known"]):
+        return None
+    if p is not None and p > model["max_price"]:
+        return None
+    candidate = label.startswith(("Possible match: ", "Exceptional repeat candidate: "))
+    prefix = ("Exceptional repeat candidate: " if model["exceptional_only"] else "Possible match: ") if candidate else ("Exceptional repeat: " if model["exceptional_only"] else "")
+    return dict(deal, model=prefix+canonical, limit=model["max_price"], numeric_price=p)
+
 def scan(st,cfg):
-    # Purge accessory-only offers queued by older versions before any notification.
-    st['pending'] = [i for i in st['pending'] if not is_accessory(i)]
-    st['queue'] = {k:i for k,i in st['queue'].items() if not is_accessory(i)}
+    # Pending/retry entries must respect newly saved prices and disabled models.
+    st['pending'] = [d for i in st['pending'] if (d:=refresh_queued(i,cfg))]
+    st['queue'] = {k:d for k,i in st['queue'].items() if (d:=refresh_queued(i,cfg))}
     if st['pending']:
         return output(st,cfg)
     if time.time() < st.get('next_scan',0):
